@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>封陣 — 視界対戦</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='none' stroke='%23d84a3a' stroke-width='4'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-size='32' fill='%23d84a3a' font-family='serif'%3E%E5%B0%81%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Zen+Old+Mincho:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <section class="screen" id="screen-title">
+    <div class="title-wrap">
+      <div class="seal" aria-hidden="true">封</div>
+      <h1>封陣</h1>
+      <p class="lede">10×10 の盤で駒を一つ動かし、壁で相手の四方をふさいだ方が勝ちます。相手の駒は、自分の視界に入ったときだけ見えます。</p>
+      <div class="title-actions">
+        <button type="button" class="primary" id="btn-host">部屋を作る</button>
+        <button type="button" id="btn-guest">部屋に入る</button>
+        <button type="button" id="btn-hotseat">同じ画面で対戦</button>
+      </div>
+      <div class="resume" id="resume-box" hidden>
+        <button type="button" id="btn-resume">対局を再開</button>
+        <button type="button" class="ghost" id="btn-discard">破棄</button>
+      </div>
+      <button type="button" class="texty" id="btn-rules-title">遊び方</button>
+      <p class="fine">通信は PeerJS（WebRTC）。バージョン <span id="ver-title"></span></p>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-hotseat" hidden>
+    <div class="panel narrow">
+      <button type="button" class="texty" id="btn-hot-back">タイトルへ</button>
+      <h2>同じ画面で対戦</h2>
+      <p class="lede">配置と手番が替わるとき、盤面を隠します。相手に渡してから開いてください。</p>
+      <label>手前側の名前<input id="hot-name-0" maxlength="16" placeholder="灯"></label>
+      <label>向かい側の名前<input id="hot-name-1" maxlength="16" placeholder="蒼"></label>
+      <button type="button" class="primary" id="btn-hot-start">配置を始める</button>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-lobby" hidden>
+    <div class="panel narrow">
+      <button type="button" class="texty" id="btn-lobby-back">タイトルへ</button>
+      <h2 id="lobby-heading">部屋</h2>
+      <p class="lede" id="lobby-lead"></p>
+      <label>なまえ<input id="lobby-name" maxlength="16" autocomplete="nickname" placeholder="灯"></label>
+      <label id="lobby-room-label">部屋コード<input id="lobby-room" maxlength="6" autocapitalize="characters" placeholder="AB12CD"></label>
+      <div class="row">
+        <button type="button" class="primary" id="btn-lobby-connect">部屋作成</button>
+        <button type="button" id="btn-lobby-reconnect" hidden>再接続</button>
+        <button type="button" id="btn-lobby-dismantle" hidden>部屋を解体</button>
+      </div>
+      <div class="code-box" id="code-box" hidden>
+        <span id="lobby-code-display">------</span>
+        <button type="button" id="btn-copy-code">コピー</button>
+      </div>
+      <ul id="lobby-players" class="roster"></ul>
+      <p id="lobby-status" class="status" role="status"></p>
+      <button type="button" class="primary" id="btn-lobby-start" hidden>配置を始める</button>
+      <p class="fine">ホストがルールを判定します。バージョンが違う相手は入れません（<span id="ver-lobby"></span>）。</p>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-game" hidden>
+    <header class="topbar">
+      <button type="button" class="texty" id="btn-back-title">タイトル</button>
+      <div class="brand">封陣</div>
+      <div id="room-pill" class="pill">同じ画面</div>
+      <button type="button" id="btn-mute" class="texty">音</button>
+      <button type="button" id="btn-rules" class="texty">遊び方</button>
+    </header>
+    <div class="table">
+      <div class="board-col">
+        <p id="hint" class="hint" aria-live="polite"></p>
+        <div class="board-frame">
+          <canvas id="board" width="640" height="640" aria-label="盤面"></canvas>
+        </div>
+        <p class="legend">金の線より下が自分の陣地。明るいマスが見えている範囲。白い線が壁です。</p>
+      </div>
+      <aside class="side">
+        <div class="cards">
+          <article class="pcard" id="you-card" data-seat="0">
+            <span class="dot"></span>
+            <div>
+              <strong data-name>あなた</strong>
+              <small>自分</small>
+            </div>
+            <em id="turn-flag">配置</em>
+          </article>
+          <article class="pcard" id="opp-card" data-seat="1">
+            <span class="dot"></span>
+            <div>
+              <strong data-name>相手</strong>
+              <small data-sub>見えていない</small>
+            </div>
+          </article>
+        </div>
+        <div id="deploy-controls" class="controls">
+          <p class="ctrl-label">向き</p>
+          <div class="dir-pad" role="group" aria-label="向き">
+            <button type="button" data-screen-dir="0">奥</button>
+            <button type="button" data-screen-dir="3">左</button>
+            <button type="button" data-screen-dir="1">右</button>
+            <button type="button" data-screen-dir="2">手前</button>
+          </div>
+          <button type="button" class="primary" id="btn-confirm">配置を確定</button>
+          <button type="button" id="btn-undeploy">配置をやり直す</button>
+        </div>
+        <div id="play-controls" class="controls" hidden>
+          <div class="ctrl-grid">
+            <button type="button" id="btn-tool-wall" aria-pressed="false">壁を置く</button>
+            <button type="button" id="btn-rot-l">左回転</button>
+            <button type="button" id="btn-rot-r">右回転</button>
+            <button type="button" id="btn-move">前進</button>
+          </div>
+          <div class="row">
+            <button type="button" id="btn-undo">やり直す</button>
+            <button type="button" class="primary" id="btn-end">ターン終了</button>
+          </div>
+          <p class="fine" id="tool-note"></p>
+        </div>
+        <div id="result" class="result" hidden>
+          <h2 id="result-title">封鎖</h2>
+          <p id="result-sub"></p>
+          <div class="row">
+            <button type="button" id="btn-undo-over" hidden>置き直す</button>
+            <button type="button" class="primary" id="btn-again">もう一局</button>
+            <button type="button" id="btn-swap-view" hidden>相手の視点</button>
+          </div>
+        </div>
+        <ol id="log" class="log"></ol>
+        <p id="net-status" class="status" role="status"></p>
+      </aside>
+    </div>
+  </section>
+
+  <div id="rules" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+      <h2 id="rules-title">遊び方</h2>
+      <div class="sight-demo" aria-hidden="true">
+        <i></i><b></b><b></b><b></b><i></i>
+        <i></i><b></b><b></b><b></b><i></i>
+        <i></i><b></b><b></b><b></b><i></i>
+        <b class="side"></b><b class="self"></b><b class="side"></b><i></i><i></i>
+      </div>
+      <ul>
+        <li>盤は 10×10。駒は 1 人 1 つで、向きがあります。最初に置けるのは手前 5 行だけです。相手は反対側で、開始まで位置は見えません。</li>
+        <li>先攻と後攻は、両者の配置が揃ったときにランダムで決まります。</li>
+        <li>自分のターンに、壁を 1 枚、90 度回転を 1 回、前進を 1 歩まで。回転と前進は同じターンに両方でき、順番は自由です。使わずにターンを終えてもかまいません。</li>
+        <li>進めるのは向いている方向だけです。壁と盤の外は越えられません。壁はマスとマスの境目に置き、壊せません。置けるのは自分の駒から縦・横・斜め 3 マス以内の境目です。</li>
+        <li>視界は、正面の幅 3 × 奥行き 3 と、左右の隣マスです。壁の線を横切る視線は届かず、角をかすめるだけなら見えます。壁の位置はお互いに全部わかります。相手の駒は視界に入ったときだけ見えます。</li>
+        <li>相手の上下左右が壁か盤の外でふさがれたら勝ちです。自分を先にふさぐと負けです。</li>
+      </ul>
+      <p class="fine">操作: 奥で前進、左右で回転、W で壁、Z でやり直し、Enter でターン終了。オンラインは部屋を作った側がホストです。相手に見えていない駒の位置は送りません。</p>
+      <button type="button" class="primary" id="btn-rules-close">閉じる</button>
+    </div>
+  </div>
+  <div id="curtain" class="curtain" hidden>
+    <div class="curtain-card">
+      <div class="seal sm" aria-hidden="true">封</div>
+      <h2 id="curtain-title">渡してください</h2>
+      <p id="curtain-detail"></p>
+      <button type="button" class="primary" id="curtain-go">盤面を開く</button>
+    </div>
+  </div>
+  <div id="toast" class="toast" hidden role="status"></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
