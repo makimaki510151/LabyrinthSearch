@@ -105,7 +105,9 @@ export function wallBetween(state, x1, y1, x2, y2) {
 
 /**
  * マス中心からマス中心への視線。
- * 壁分の内側を横切れば遮る。端点（角）だけの接触は遮らない。
+ * 壁の途中だけでなく、端や継ぎ目に触れる視線も遮る。
+ * 正面の壁があるとき、その斜め前（左右マスのひとつ前）は見えない。
+ * 壁と壁のあいだに隙間があれば、その開口からは奥が見える。
  */
 export function hasLineOfSight(state, x0, y0, x1, y1) {
   if (x0 === x1 && y0 === y1) return true;
@@ -134,7 +136,8 @@ function segmentsBlock(a, b, c, d) {
   const t = (qx * sy - qy * sx) / denom;
   const u = (qx * ry - qy * rx) / denom;
   const eps = 1e-8;
-  return t > eps && t < 1 - eps && u > eps && u < 1 - eps;
+  // 壁の端点（u = 0 または 1）も遮る。視線の始点だけは除外する。
+  return t > eps && t < 1 - eps && u >= -eps && u <= 1 + eps;
 }
 
 /**
