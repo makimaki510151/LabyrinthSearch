@@ -77,24 +77,51 @@ test('開いた盤の視界は正面3×3と左右', () => {
   ]);
 });
 
-test('正面の壁は視線を狭め、角の接触だけでは遮らない', () => {
+test('正面の壁は斜め前も隠し、左右の隣だけ残る', () => {
   const s = playAt({ h: ['5,3'] });
-  const seen = new Set(keysOf(visionCells(s, 0)));
-  for (const key of ['5,3', '5,4', '5,5', '4,4', '6,4', '4,5', '6,5']) {
-    assert.equal(seen.has(key), false, key);
-  }
-  for (const key of ['5,2', '4,2', '6,2', '4,3', '6,3']) {
-    assert.equal(seen.has(key), true, key);
-  }
-  assert.equal(hasLineOfSight(s, 5, 2, 4, 3), true);
+  assert.deepEqual(keysOf(visionCells(s, 0)), ['4,2', '5,2', '6,2']);
+  assert.equal(hasLineOfSight(s, 5, 2, 4, 3), false);
+  assert.equal(hasLineOfSight(s, 5, 2, 6, 3), false);
   assert.equal(hasLineOfSight(s, 5, 2, 5, 3), false);
 });
 
-test('左右の壁は隣マスを隠す', () => {
+test('前方三マスを壁にしても、左右のひとつ前は見えない', () => {
+  const s = playAt({ h: ['4,3', '5,3', '6,3'] });
+  const seen = new Set(keysOf(visionCells(s, 0)));
+  for (const key of ['4,3', '5,3', '6,3', '4,4', '5,4', '6,4', '4,5', '5,5', '6,5']) {
+    assert.equal(seen.has(key), false, key);
+  }
+  assert.equal(seen.has('4,2'), true);
+  assert.equal(seen.has('6,2'), true);
+});
+
+test('壁の切れ目からは奥が見え、壁の正面は見えない', () => {
+  const s = playAt({ h: ['4,3', '6,3'] });
+  const seen = new Set(keysOf(visionCells(s, 0)));
+  assert.equal(seen.has('5,3'), true);
+  assert.equal(seen.has('5,4'), true);
+  assert.equal(seen.has('5,5'), true);
+  assert.equal(seen.has('4,3'), false);
+  assert.equal(seen.has('6,3'), false);
+});
+
+test('横を向いたときも正面の壁は斜め前を隠す', () => {
+  const s = playAt({ p0: { x: 5, y: 5, dir: 1 }, v: ['6,5'] });
+  const seen = new Set(keysOf(visionCells(s, 0)));
+  assert.equal(seen.has('6,5'), false);
+  assert.equal(seen.has('6,6'), false);
+  assert.equal(seen.has('6,4'), false);
+  assert.equal(seen.has('5,6'), true);
+  assert.equal(seen.has('5,4'), true);
+});
+
+test('左右の壁は隣マスと、その斜め前を隠す', () => {
   const s = playAt({ v: ['5,2'] });
   const seen = new Set(keysOf(visionCells(s, 0)));
   assert.equal(seen.has('4,2'), false);
+  assert.equal(seen.has('4,3'), false);
   assert.equal(seen.has('6,2'), true);
+  assert.equal(seen.has('5,3'), true);
 });
 
 test('視界の外の相手は座標ごと伏せ、中に入れば向きまで見える', () => {
